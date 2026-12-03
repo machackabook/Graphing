@@ -22,12 +22,14 @@ Standard-library only. Python 3.10+.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, localcontext
 from hashlib import sha256
 import json
 import math
 from typing import Callable, Iterable, Sequence
+
+from hccgn_time_reference import sidereal_reference
 
 Vec3 = tuple[float, float, float]
 
@@ -345,6 +347,8 @@ class Pulloop:
         r_s: Decimal = Decimal(1),
         precision: int = 100,
         max_steps: int = 100_000,
+        epoch_utc: datetime | None = None,
+        sidereal_longitude_deg: float | None = None,
     ) -> None:
         if fibonacci_index < 1 or max_steps < 1:
             raise ValueError("fibonacci_index and max_steps must be positive")
@@ -354,6 +358,11 @@ class Pulloop:
         self.r_s = r_s
         self.precision = precision
         self.max_steps = max_steps
+        self.epoch_utc = (datetime.now(timezone.utc) if epoch_utc is None
+                          else epoch_utc).astimezone(timezone.utc)
+        # Validate timezone-awareness and optional longitude at construction.
+        sidereal_reference(self.epoch_utc, sidereal_longitude_deg)
+        self.sidereal_longitude_deg = sidereal_longitude_deg
         self.ledger = AppendOnlyReceiptLedger()
         self.state = self._make_state(
             step=0, time=0.0, position=_finite_vec(initial_position),
@@ -380,8 +389,13 @@ class Pulloop:
         )
 
     def _record(self, operation: str, state: TrajectoryState) -> None:
+        simulated_instant = self.epoch_utc + timedelta(seconds=state.time)
+        temporal_reference = sidereal_reference(
+            simulated_instant, self.sidereal_longitude_deg
+        ).to_dict()
         payload = {
             "operation": operation,
+            "temporal_reference": temporal_reference,
             "state": asdict(state),
             "state_fingerprint": sha256(
                 json.dumps(asdict(state), sort_keys=True).encode("utf-8")
