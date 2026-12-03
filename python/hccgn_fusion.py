@@ -18,10 +18,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Callable, Literal
+from decimal import Decimal
+from typing import Literal
 
 from hccgn_core import (
-    Decimal, Fields, Particle, Vec3, _add, _cross, _dot, _finite_vec,
+    Fields, Particle, Vec3, _add, _cross, _dot, _finite_vec,
     _norm, _scale, error_horizon_coordinate, golden_residual,
     lorentz_gravity_acceleration, rk4_trajectory_step,
 )
@@ -309,12 +310,17 @@ class FusionCore:
     def __init__(self, particle: Particle, fields: Fields, rotation: RotationField,
                  oscillation: Oscillation, error_bound: Decimal,
                  r_reference: Decimal = Decimal(0), r_s: Decimal = Decimal(1),
-                 precision: int = 100, max_abs_exponent: float = 50.0):
+                 precision: int = 100, max_abs_exponent: float = 50.0,
+                 fibonacci_index: int | None = None):
         if error_bound <= 0 or r_s <= 0 or precision < 20 or max_abs_exponent <= 0:
             raise ValueError("positive error_bound/r_s/max_abs_exponent and precision>=20 required")
         self.particle, self.fields = particle, fields
         self.rotation, self.oscillation = rotation, oscillation
-        self.error_bound = error_bound
+        if fibonacci_index is not None and fibonacci_index < 1:
+            raise ValueError("fibonacci_index must be >= 1")
+        self.fibonacci_index = fibonacci_index
+        self.error_bound = (golden_residual(fibonacci_index, precision).magnitude
+                            if fibonacci_index is not None else error_bound)
         self.r_reference, self.r_s = r_reference, r_s
         self.precision, self.max_abs_exponent = precision, max_abs_exponent
         self.state = FusionState(0.0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0),
@@ -336,6 +342,9 @@ class FusionCore:
         rotated = _rodrigues(x1, rvec, dt)
         radial_factor = math.exp(exponent)
         final_position = _scale(radial_factor, rotated)
+        if self.fibonacci_index is not None:
+            self.fibonacci_index += 1
+            self.error_bound = golden_residual(self.fibonacci_index, self.precision).magnitude
         self.state = FusionState(
             t + dt, final_position, v1, radial_rate, branch, rvec,
             str(error_horizon_coordinate(self.error_bound, self.r_reference,
