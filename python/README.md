@@ -47,6 +47,29 @@ offset mapping, not automatically a physical Schwarzschild tortoise coordinate.
 The separate `schwarzschild_tortoise_radius(r, r_s)` function retains the physical
 domain `r > r_s`.
 
+
+## Temporal–Rotational Reference Layer
+
+`hccgn_time_reference.py` adds a deterministic UTC/JD/MJD/Unix and sidereal
+coordinate layer. It calculates GMST and optional LMST from a timezone-aware
+`datetime`, using the compact J2000 GMST polynomial supplied in the project
+specification. `rotate_about_sidereal_z` provides an explicit coordinate-frame
+rotation using GMST or LMST; it does not add a force or silently modify the
+Hamiltonian equations.
+
+Pulloop accepts optional `epoch_utc` and `sidereal_longitude_deg` arguments.
+Every initialization/tick receipt then includes a `temporal_reference` snapshot
+evaluated at `epoch_utc + state.time`. If longitude is omitted, GMST is recorded
+and LMST fields remain null. For the supplied fixed-offset Little Rock example,
+use `epoch_utc=datetime(2026, 12, 3, 4, 0, tzinfo=timezone(timedelta(hours=-6)))`
+and `sidereal_longitude_deg=-92.2896`.
+
+The polynomial is a reproducible approximation, not precision observatory-grade
+Earth orientation. It does not apply UT1-UTC, polar motion, or a modern
+precession/nutation correction model. Civil timezone/DST selection remains the
+caller's responsibility; pass a timezone-aware instant. The sidereal phase is
+a reference coordinate, not evidence of a physical coupling to software state.
+
 ## Scientific and numerical boundaries
 
 - Classical RK4 is not symplectic.
