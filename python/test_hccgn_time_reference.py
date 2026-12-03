@@ -4,6 +4,7 @@ import math
 import unittest
 from datetime import datetime, timedelta, timezone
 
+from hccgn_core import Pulloop
 from hccgn_time_reference import (
     rotate_about_sidereal_z,
     sidereal_reference,
@@ -60,6 +61,24 @@ class SiderealReferenceTests(unittest.TestCase):
             sidereal_reference(
                 datetime(2026, 12, 3, 10, tzinfo=timezone.utc), 181.0
             )
+
+
+    def test_pulloop_receipts_embed_epoch_and_sidereal_reference(self):
+        cst = timezone(timedelta(hours=-6))
+        epoch = datetime(2026, 12, 3, 4, 0, 0, tzinfo=cst)
+        loop = Pulloop(
+            max_steps=2,
+            epoch_utc=epoch,
+            sidereal_longitude_deg=-92.2896,
+        )
+        loop.tick(1.0)
+        self.assertTrue(loop.ledger.verify())
+        init_ref = loop.ledger.records[0]["payload"]["temporal_reference"]
+        tick_ref = loop.ledger.records[1]["payload"]["temporal_reference"]
+        self.assertEqual(init_ref["utc_iso"], "2026-12-03T10:00:00+00:00")
+        self.assertEqual(init_ref["unix_timestamp"], 1796292000)
+        self.assertAlmostEqual(init_ref["lmst_degrees"], 129.9594619337, places=8)
+        self.assertEqual(tick_ref["unix_timestamp"], 1796292001)
 
 
 if __name__ == "__main__":
