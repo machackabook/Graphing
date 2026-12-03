@@ -358,10 +358,10 @@ class Pulloop:
         self.r_s = r_s
         self.precision = precision
         self.max_steps = max_steps
-        self.epoch_utc = (datetime.now(timezone.utc) if epoch_utc is None
-                          else epoch_utc).astimezone(timezone.utc)
-        # Validate timezone-awareness and optional longitude at construction.
-        sidereal_reference(self.epoch_utc, sidereal_longitude_deg)
+        epoch_anchor = datetime.now(timezone.utc) if epoch_utc is None else epoch_utc
+        # Validate before astimezone: naive datetimes must never inherit host-local time.
+        sidereal_reference(epoch_anchor, sidereal_longitude_deg)
+        self.epoch_utc = epoch_anchor.astimezone(timezone.utc)
         self.sidereal_longitude_deg = sidereal_longitude_deg
         self.ledger = AppendOnlyReceiptLedger()
         self.state = self._make_state(
