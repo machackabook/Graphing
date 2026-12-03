@@ -1,5 +1,6 @@
 """Regression tests for HCCGN Pulloop Python core (stdlib unittest)."""
 
+import math
 import unittest
 from decimal import Decimal
 
@@ -115,5 +116,4 @@ class PulloopTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    import math
     unittest.main()
