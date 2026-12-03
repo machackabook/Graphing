@@ -35,9 +35,9 @@ def _clamp_unit(x: float) -> float:
 
 
 def erf_series(x: float, tolerance: float = 1e-16, max_terms: int = 10000) -> float:
-    """Maclaurin erf series; convergent for every finite real x."""
-    if not math.isfinite(x) or tolerance <= 0 or max_terms < 1:
-        raise ValueError("finite x, positive tolerance, and positive max_terms required")
+    """Maclaurin erf series, restricted to |x|<=4 to avoid cancellation loss."""
+    if not math.isfinite(x) or abs(x) > 4.0 or tolerance <= 0 or max_terms < 1:
+        raise ValueError("require finite |x|<=4, positive tolerance, and positive max_terms")
     term = x
     total = x
     for n in range(1, max_terms):
@@ -168,8 +168,35 @@ def regularized_gamma_p(a: float, x: float, tolerance: float = 1e-14,
     raise ArithmeticError("incomplete gamma continued fraction did not converge")
 
 
-def regularized_gamma_q(a: float, x: float, **kwargs: float) -> float:
-    return 1.0 - regularized_gamma_p(a, x, **kwargs)
+def regularized_gamma_q(a: float, x: float, tolerance: float = 1e-14,
+                        max_iterations: int = 10000) -> float:
+    """Regularized upper incomplete gamma Q(a,x), retaining upper-tail precision."""
+    if not (math.isfinite(a) and math.isfinite(x)) or a <= 0 or x < 0:
+        raise ValueError("require finite a>0 and x>=0")
+    if x == 0:
+        return 1.0
+    if x < a + 1.0:
+        return 1.0 - regularized_gamma_p(a, x, tolerance, max_iterations)
+    gln = math.lgamma(a)
+    tiny = 1e-300
+    b = x + 1.0 - a
+    c = 1.0 / tiny
+    d = 1.0 / (b if abs(b) > tiny else tiny)
+    h = d
+    for i in range(1, max_iterations + 1):
+        an = -i * (i - a)
+        b += 2.0
+        d = an * d + b
+        if abs(d) < tiny: d = tiny
+        c = b + an / c
+        if abs(c) < tiny: c = tiny
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) <= tolerance:
+            q = math.exp(-x + a * math.log(x) - gln) * h
+            return min(1.0, max(0.0, q))
+    raise ArithmeticError("upper incomplete gamma continued fraction did not converge")
 
 
 def _beta_fraction(a: float, b: float, x: float, tolerance: float,
