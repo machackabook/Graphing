@@ -85,6 +85,16 @@ class FusionTests(unittest.TestCase):
         state = core.step((0, 0, 0), (0, 0, 0), 0, 0.1)
         self.assertGreater(state.velocity[0], 0.0)
 
+    def test_fibonacci_residual_drives_horizon_offset_each_tick(self):
+        core = FusionCore(Particle(1.0), Fields(), RotationField(0, 0, magnitude=0),
+                          Oscillation(0, 0), Decimal("0.1"),
+                          r_reference=Decimal("2"), r_s=Decimal("3"),
+                          fibonacci_index=5)
+        first = core.step((1, 0, 0), (0, 0, 0), 0, 0.01)
+        self.assertEqual(core.fibonacci_index, 6)
+        self.assertEqual(Decimal(first.horizon_coordinate),
+                         error_horizon_coordinate(core.error_bound, Decimal("2"), Decimal("3")))
+
     def test_radial_exponent_is_bounded(self):
         core = FusionCore(Particle(1.0), Fields(), RotationField(0, 0, magnitude=0),
                           Oscillation(1000, 0), Decimal("0.1"), max_abs_exponent=1)
